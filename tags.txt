@@ -1,3 +1,5 @@
 # llama.cpp tags to build; a push builds the last one
 # b12858: the tag Unsloth Studio builds (2026-12-20)
 b12858
+# b13171: the tag Unsloth Studio 0.1.939-beta builds (2026-12-20)
+b13171
