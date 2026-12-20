@@ -1,0 +1,10 @@
+# NVIDIA's CUDA toolkit for the build, from PyPI (Linux arm64 wheels): headers to compile against, libraries to
+# link through the SDK's forwarder. Downloaded and unpacked by build.sh on the build machine; nothing here is
+# committed or shipped. The same versions as sebula/jacket-torch.
+nvidia-cuda-nvcc==13.5.79.post1
+nvidia-cuda-crt==13.5.79
+nvidia-cuda-runtime==13.5.76
+nvidia-cuda-cccl==13.3.5.0.6
+nvidia-nvvm==13.5.79
+nvidia-nvjitlink==13.5.79
+nvidia-cublas==13.11.0.59
