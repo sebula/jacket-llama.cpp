@@ -5,8 +5,10 @@
 #   3. mac:         the same build again, taking the machine code by key (JACKET_CUBIN_STORE); every kernel must
 #                   be found (JACKET_CUBIN_REQUIRE), so nothing ships PTX only by accident
 #   4. release:     the archive as a release named after llama.cpp's tag
+# Two sources: llama.cpp's own (tags bNNNNN) and, for apps that run their own fork, that fork's source release
+# (unsloth-<its tag>: Unsloth Studio's, github.com/unslothai/llama.cpp). Each app's plugin in Jacket asks for its own.
 # Started by hand with a tag, by a push that changes the build (then the tag in tags.txt's last line), or once a day:
-# llama.cpp's newest release, when there is no release of it here yet.
+# llama.cpp's newest release and Unsloth's latest, each when there is no release of it here yet.
 # The private SDK comes in with a read-only deploy key (secret SDK_DEPLOY_KEY; its public half is a deploy key of
 # sebula/jacket-sdk).
 name: build
@@ -14,7 +16,7 @@ name: build
 on:
   workflow_dispatch:
     inputs:
-      tag: { description: "llama.cpp tag (e.g. b12858)", required: true }
+      tag: { description: "llama.cpp tag (b12858) or unsloth-<Unsloth's tag>", required: true }
       archs: { description: "GPU generations (CMAKE_CUDA_ARCHITECTURES)", default: "86;89;120a" }
   push:
     branches: [main]
@@ -29,7 +31,7 @@ env:
 jobs:
   tag:
     runs-on: ubuntu-latest
-    outputs: { tag: "${{ steps.t.outputs.tag }}" }
+    outputs: { tags: "${{ steps.t.outputs.tags }}" }
     steps:
       - uses: actions/checkout@v5
       - id: t
@@ -37,14 +39,22 @@ jobs:
         run: |
           if [ "$EVENT" = schedule ]; then
             # the newest build tag (bNNNNN); llama.cpp's "latest" release is a version tag (v1.2.0), not the newest
-            t=$(gh api "repos/ggml-org/llama.cpp/releases?per_page=30" -q '[.[] | select(.tag_name | test("^b[0-9]+$"))][0].tag_name')
-            if gh release view "$t" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "$t: built already"; t=; fi
-          else t=${GIVEN:-$(grep -v '^#' tags.txt | tail -1)}; fi
-          echo "tag=$t" >> "$GITHUB_OUTPUT"
+            up=$(gh api "repos/ggml-org/llama.cpp/releases?per_page=30" -q '[.[] | select(.tag_name | test("^b[0-9]+$"))][0].tag_name')
+            un=unsloth-$(gh api repos/unslothai/llama.cpp/releases/latest -q .tag_name)
+            all=
+            for t in $up $un; do
+              if gh release view "$t" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "$t: built already"; else all="$all $t"; fi
+            done
+          else all=${GIVEN:-$(grep -v '^#' tags.txt | tail -1)}; fi
+          echo "tags=$(jq -cn '$ARGS.positional' --args $all)" >> "$GITHUB_OUTPUT"
 
   mac-ptx:
     needs: tag
-    if: needs.tag.outputs.tag != ''
+    if: needs.tag.outputs.tags != '[]'
+    strategy: &matrix
+      fail-fast: false
+      max-parallel: 2
+      matrix: { tag: "${{ fromJSON(needs.tag.outputs.tags) }}" }
     runs-on: macos-26   # Xcode 26: the macOS 15.5 SDK's TargetConditionals.h rejects the GPU side of a CUDA compile
     timeout-minutes: 360
     steps:
@@ -72,7 +82,7 @@ jobs:
         env:
           JACKET_SDK: ${{ github.workspace }}/sdk
           PYTHON: python
-          TAG: ${{ needs.tag.outputs.tag }}
+          TAG: ${{ matrix.tag }}
           MAX_JOBS: 3
           WORK: ${{ runner.temp }}/work
           JACKET_PTX_EXPORT: ${{ runner.temp }}/ptx
@@ -82,10 +92,11 @@ jobs:
           ./build.sh "$TAG"
           echo "build took $(( ($(date +%s) - start) / 60 )) minutes; $(ls "$JACKET_PTX_EXPORT" | grep -c '\.ptx$') PTX files"
       - uses: actions/upload-artifact@v5
-        with: { name: ptx, path: "${{ runner.temp }}/ptx", retention-days: 3 }
+        with: { name: "ptx-${{ matrix.tag }}", path: "${{ runner.temp }}/ptx", retention-days: 3 }
 
   linux-cubin:
-    needs: mac-ptx
+    needs: [tag, mac-ptx]
+    strategy: *matrix
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 360
     steps:
@@ -93,7 +104,7 @@ jobs:
       - *sdk
       - *python
       - uses: actions/download-artifact@v5
-        with: { name: ptx, path: "${{ runner.temp }}/ptx" }
+        with: { name: "ptx-${{ matrix.tag }}", path: "${{ runner.temp }}/ptx" }
       - name: NVIDIA's toolkit (Linux arm64 wheels from PyPI, as build.sh)
         run: |
           python -m pip download -q --no-deps --only-binary=:all: -r toolkit.txt -d "$RUNNER_TEMP/dl"
@@ -102,10 +113,11 @@ jobs:
         env: { CUDA_PATH: "${{ runner.temp }}/tk/nvidia/cu13" }
         run: bash sdk/tools/ptx2cubin-store.sh "$RUNNER_TEMP/ptx" "$RUNNER_TEMP/cubin"
       - uses: actions/upload-artifact@v5
-        with: { name: cubin, path: "${{ runner.temp }}/cubin", retention-days: 3 }
+        with: { name: "cubin-${{ matrix.tag }}", path: "${{ runner.temp }}/cubin", retention-days: 3 }
 
   mac:
     needs: [tag, linux-cubin]
+    strategy: *matrix
     runs-on: macos-26
     timeout-minutes: 360
     steps:
@@ -115,12 +127,12 @@ jobs:
       - *freedisk
       - *tools
       - uses: actions/download-artifact@v5
-        with: { name: cubin, path: "${{ runner.temp }}/cubin" }
+        with: { name: "cubin-${{ matrix.tag }}", path: "${{ runner.temp }}/cubin" }
       - name: Build (machine code from the store)
         env:
           JACKET_SDK: ${{ github.workspace }}/sdk
           PYTHON: python
-          TAG: ${{ needs.tag.outputs.tag }}
+          TAG: ${{ matrix.tag }}
           MAX_JOBS: 3
           WORK: ${{ runner.temp }}/work
           JACKET_CUBIN_STORE: ${{ runner.temp }}/cubin
@@ -130,20 +142,25 @@ jobs:
           ./build.sh "$TAG"
           echo "build took $(( ($(date +%s) - start) / 60 )) minutes"
       - uses: actions/upload-artifact@v5
-        with: { name: "llama.cpp", path: "${{ runner.temp }}/work/dist/*.tar.gz" }
+        with: { name: "llama.cpp-${{ matrix.tag }}", path: "${{ runner.temp }}/work/dist/*.tar.gz" }
 
   release:
     needs: [tag, mac]
+    strategy: *matrix
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
       - uses: actions/download-artifact@v5
-        with: { name: "llama.cpp", path: dist }
+        with: { name: "llama.cpp-${{ matrix.tag }}", path: dist }
       - name: Release
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          tag="${{ needs.tag.outputs.tag }}"
+          tag="${{ matrix.tag }}"
+          case "$tag" in
+            unsloth-*) what="Unsloth's llama.cpp ${tag#unsloth-} (the source archive of github.com/unslothai/llama.cpp's release ${tag#unsloth-}, unchanged; for Unsloth Studio)" ;;
+            *) what="llama.cpp $tag (unchanged source)" ;;
+          esac
           gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
             gh release create "$tag" -R "$GITHUB_REPOSITORY" --title "llama.cpp $tag" \
-              --notes "llama.cpp $tag (unchanged source), built for Apple silicon Macs with Metal and CUDA together (GPU generations: $ARCHS). The CUDA side runs with Jacket."
+              --notes "$what, built for Apple silicon Macs with Metal and CUDA together (GPU generations: $ARCHS). The CUDA side runs with Jacket."
           gh release upload "$tag" dist/*.tar.gz -R "$GITHUB_REPOSITORY" --clobber

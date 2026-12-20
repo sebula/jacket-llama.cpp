@@ -3,3 +3,5 @@
 b12858
 # b13171: the tag Unsloth Studio 0.1.939-beta builds (2026-12-20)
 b13171
+# unsloth-b13171-mix-036ab38: Unsloth Studio 0.1.939-beta's own llama.cpp (2026-12-20)
+unsloth-b13171-mix-036ab38

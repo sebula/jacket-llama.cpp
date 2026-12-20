@@ -13,8 +13,13 @@ llama-server -m model.gguf -ngl 99 -dev CUDA0,MTL0 -ts 44,4   # split by layers 
 
 Downloads: the [Releases](https://github.com/sebula/jacket-llama.cpp/releases), one per llama.cpp tag
 (`llama.cpp-<tag>-macos-arm64.tar.gz`: the `bin` folder of the build). Built on GitHub's runners by
-`.github/workflows/build.yml` (`build.sh`); `tags.txt` lists the tags built.
+`.github/workflows/build.yml` (`build.sh`); `tags.txt` lists the tags built. llama.cpp's newest release is built
+daily.
+
+Apps that run their own fork of llama.cpp get a build of that fork's source too, unchanged, released as
+`<fork>-<its tag>`: `unsloth-…` for [Unsloth](https://github.com/unslothai/llama.cpp)'s (MIT), from the source
+archive each of its releases publishes, checked against that release's sha256; its latest is built daily.
 
 Nothing of NVIDIA's is in these archives: the CUDA libraries the programs use come from NVIDIA, on your Mac.
 
-Licence: the build scripts are MIT; llama.cpp is MIT (its own licence, in its source).
+Licence: the build scripts are MIT; llama.cpp and Unsloth's fork of it are MIT (their own licence, in their source).
