@@ -46,7 +46,7 @@ B=$W/build-$TAG
 cmake -S "$SRC" -B "$B" -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DGGML_METAL=ON -DGGML_CUDA=ON -DGGML_BACKEND_DL=ON -DGGML_NATIVE=OFF \
   -DCMAKE_CUDA_COMPILER="$SDK/bin/nvcc" -DCMAKE_CUDA_ARCHITECTURES="$ARCHS" \
-  -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF \
+  -DLLAMA_CURL=OFF -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF \
   -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH=@loader_path
 # programs and libraries find each other next to themselves (@loader_path), wherever bin is unpacked; the SDK's
 # own folder (only on the build machine) is left out, so Jacket's installed runtime is where the forwarder is found
