@@ -36,7 +36,8 @@ jobs:
         env: { GIVEN: "${{ inputs.tag }}", EVENT: "${{ github.event_name }}", GH_TOKEN: "${{ github.token }}" }
         run: |
           if [ "$EVENT" = schedule ]; then
-            t=$(gh api repos/ggml-org/llama.cpp/releases/latest -q .tag_name)
+            # the newest build tag (bNNNNN); llama.cpp's "latest" release is a version tag (v1.2.0), not the newest
+            t=$(gh api "repos/ggml-org/llama.cpp/releases?per_page=30" -q '[.[] | select(.tag_name | test("^b[0-9]+$"))][0].tag_name')
             if gh release view "$t" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "$t: built already"; t=; fi
           else t=${GIVEN:-$(grep -v '^#' tags.txt | tail -1)}; fi
           echo "tag=$t" >> "$GITHUB_OUTPUT"
