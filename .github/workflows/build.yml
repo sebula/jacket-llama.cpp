@@ -7,6 +7,8 @@
 #   4. release:     the archive as a release named after llama.cpp's tag
 # Two sources: llama.cpp's own (tags bNNNNN) and, for apps that run their own fork, that fork's source release
 # (unsloth-<its tag>: Unsloth Studio's, github.com/unslothai/llama.cpp). Each app's plugin in Jacket asks for its own.
+# An app that uses one of llama.cpp's own builds gets that very build: Bionic's (LM Studio) is published nowhere we
+# know of, so its number goes into tags.txt by hand when Bionic brings a new one. Releases that apps name stay up.
 # The four are chain.yml, once per tag, so one tag's trouble doesn't hold up the other's release. Every job of a run
 # uses the SDK commit the run began with. A job GitHub had no Mac runner for is tried again by retry.yml.
 # Started by hand with a tag (or several, with spaces), by a push that changes the build (then the tags in tags.txt's

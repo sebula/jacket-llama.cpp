@@ -12,3 +12,6 @@ b13598 unsloth-b13171-mix-036ab38
 unsloth-b13171-mix-036ab38
 # both with jacket-sdk f77818c: 0725299 stopped at getrows.cu (kernel names, run 50996383318)
 b13598 unsloth-b13171-mix-036ab38
+# b13489: the llama.cpp of Bionic 2.89.0's own engine, with jacket-sdk f77818c (2026-12-22). Bionic's versions are
+# published nowhere we know of, so they are added here by hand; releases that apps name (this one, b13598) stay up
+b13489
