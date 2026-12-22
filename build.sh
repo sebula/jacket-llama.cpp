@@ -13,6 +13,7 @@
 #   ARCHS        GPU generations, as CMAKE_CUDA_ARCHITECTURES (default 86;89;120a: RTX 30, 40, 50)
 #   WORK         work folder (default ./work)
 #   MAX_JOBS     parallel compile jobs (default: number of cores)
+#   GH_TOKEN     a GitHub token, for the one question to GitHub's API (optional)
 # Out: $WORK/dist/llama.cpp-<tag>-macos-arm64.tar.gz, the programs and libraries of build/bin (each backend a
 # library of its own, chosen at start: CUDA0, MTL0, CPU; llama.cpp's -dev and -ts split a model between them).
 set -euo pipefail
@@ -47,9 +48,10 @@ case "$TAG" in
     RT=${TAG#unsloth-}
     if [ ! -d "$SRC" ]; then
       A="llama.cpp-source-$RT.tar.gz"
-      WANT=$(curl -fsSL "https://api.github.com/repos/unslothai/llama.cpp/releases/tags/$RT" |
+      # signed in when GH_TOKEN is set: GitHub refuses the runners' shared addresses without it (403, too many requests)
+      WANT=$(curl -fsSL --retry 5 --retry-all-errors ${GH_TOKEN:+-H "Authorization: Bearer $GH_TOKEN"} "https://api.github.com/repos/unslothai/llama.cpp/releases/tags/$RT" |
         "$PY" -I -c "import json,sys; print(next(a['digest'] for a in json.load(sys.stdin)['assets'] if a['name']==sys.argv[1]))" "$A")
-      curl -fsSL -o "$W/$A" "https://github.com/unslothai/llama.cpp/releases/download/$RT/$A"
+      curl -fsSL --retry 5 -o "$W/$A" "https://github.com/unslothai/llama.cpp/releases/download/$RT/$A"
       [ "sha256:$(shasum -a 256 "$W/$A" | cut -d' ' -f1)" = "$WANT" ] || { echo "$A: sha256 differs from the release's"; exit 1; }
       rm -rf "$SRC.x"; mkdir -p "$SRC.x"; tar -xzf "$W/$A" -C "$SRC.x"
       mv "$SRC.x/llama.cpp-$RT" "$SRC"; rm -rf "$SRC.x" "$W/$A"

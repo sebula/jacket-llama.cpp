@@ -1,8 +1,9 @@
 # Tries a build.yml job again that GitHub had no Mac runner for: that job and the ones after it only, so the GPU code
 # the run has finished is kept (artifacts, 7 days). GitHub ends such a job as "cancelled" with no runner's name, and
 # the run as failed; a run cancelled by hand ends as "cancelled" and is left alone, and so is a job that really failed.
-# One job per run at a time (GitHub takes no second one while the run is going); at most 40 attempts of a run (GitHub drops a job after
-# about 15 minutes without a runner, and allows 50).
+# Two such jobs in a run are tried again together (GitHub's "re-run failed jobs"): the next attempt lists only what it
+# runs, so the second would be forgotten. At most 40 attempts of a run (GitHub drops a job after about 15 minutes
+# without a runner, and allows 50).
 # When a build ends, and every hour, as the end of a run tried again from here may start no workflow.
 name: retry
 
@@ -25,9 +26,10 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?per_page=20" -q ".workflow_runs[] |
             select(.conclusion == \"failure\" and .run_attempt < 40 and .created_at > \"$since\") | .id" > runs
           while read -r r; do
-            job=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$r/jobs?per_page=100" -q '[.jobs[] |
-              select(.conclusion == "cancelled" and (.runner_name // "") == "")][0] | select(.) | "\(.id) \(.name)"')
-            if [ -z "$job" ]; then echo "run $r: every job had a runner"; continue; fi
-            echo "run $r: again: ${job#* }"
-            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/jobs/${job%% *}/rerun"
+            jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$r/jobs?per_page=100" -q '[.jobs[] |
+              select(.conclusion == "cancelled" and (.runner_name // "") == "")][] | "\(.id) \(.name)"')
+            if [ -z "$jobs" ]; then echo "run $r: every job had a runner"; continue; fi
+            echo "run $r: again: $(echo "$jobs" | cut -d' ' -f2- | paste -sd, -)"
+            if [ "$(echo "$jobs" | wc -l)" -gt 1 ]; then what="runs/$r/rerun-failed-jobs"; else what="jobs/${jobs%% *}/rerun"; fi
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/$what"
           done < runs

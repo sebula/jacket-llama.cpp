@@ -45,6 +45,7 @@ jobs:
           PYTHON: python
           TAG: ${{ inputs.tag }}
           MAX_JOBS: 3
+          GH_TOKEN: ${{ github.token }}   # read only (contents)
           WORK: ${{ runner.temp }}/work
           JACKET_PTX_EXPORT: ${{ runner.temp }}/ptx
         run: |
@@ -93,6 +94,7 @@ jobs:
           PYTHON: python
           TAG: ${{ inputs.tag }}
           MAX_JOBS: 3
+          GH_TOKEN: ${{ github.token }}   # read only (contents)
           WORK: ${{ runner.temp }}/work
           JACKET_CUBIN_STORE: ${{ runner.temp }}/cubin
           JACKET_CUBIN_REQUIRE: 1
