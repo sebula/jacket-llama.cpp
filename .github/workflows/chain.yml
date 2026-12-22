@@ -1,0 +1,124 @@
+# One tag's build, called by build.yml (which says how the four jobs fit together).
+name: chain
+
+on:
+  workflow_call:
+    inputs:
+      tag: { type: string, required: true }
+      archs: { type: string, required: true }
+      sdk: { type: string, required: true }   # the SDK commit, the same for every job, tried again or not
+
+permissions: { contents: read }
+
+env:
+  ARCHS: ${{ inputs.archs }}
+  PY: "3.13"
+
+jobs:
+  mac-ptx:
+    runs-on: macos-26   # Xcode 26: the macOS 15.5 SDK's TargetConditionals.h rejects the GPU side of a CUDA compile
+    timeout-minutes: 360
+    steps:
+      - &checkout
+        uses: actions/checkout@v5
+      - &sdk
+        uses: actions/checkout@v5
+        # the SDK is private: a read-only deploy key of sebula/jacket-sdk, in this repository's secrets
+        with: { repository: sebula/jacket-sdk, ref: "${{ inputs.sdk }}", path: sdk, ssh-key: "${{ secrets.SDK_DEPLOY_KEY }}" }
+      - &python
+        uses: actions/setup-python@v6
+        with: { python-version: "${{ env.PY }}" }
+      - &freedisk
+        name: Free disk (Xcode versions not in use, Android SDK)
+        run: |
+          cur=$(xcode-select -p | sed 's|/Contents/Developer||')
+          for x in /Applications/Xcode*.app; do [ "$x" = "$cur" ] || sudo rm -rf "$x"; done
+          sudo rm -rf "$HOME/Library/Android" /usr/local/share/android-sdk || true
+          df -h /
+      - &tools
+        name: Tools
+        run: |
+          brew install llvm ninja
+      - name: Build (PTX saved)
+        env:
+          JACKET_SDK: ${{ github.workspace }}/sdk
+          PYTHON: python
+          TAG: ${{ inputs.tag }}
+          MAX_JOBS: 3
+          WORK: ${{ runner.temp }}/work
+          JACKET_PTX_EXPORT: ${{ runner.temp }}/ptx
+        run: |
+          (while sleep 600; do echo "== $(date +%H:%M) $(df -h / | tail -1 | awk '{print $4}') free"; done) &
+          start=$(date +%s)
+          ./build.sh "$TAG"
+          echo "build took $(( ($(date +%s) - start) / 60 )) minutes; $(ls "$JACKET_PTX_EXPORT" | grep -c '\.ptx$') PTX files"
+      - uses: actions/upload-artifact@v5
+        with: { name: "ptx-${{ inputs.tag }}", path: "${{ runner.temp }}/ptx", retention-days: 7 }
+
+  linux-cubin:
+    needs: mac-ptx
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 360
+    steps:
+      - *checkout
+      - *sdk
+      - *python
+      - uses: actions/download-artifact@v5
+        with: { name: "ptx-${{ inputs.tag }}", path: "${{ runner.temp }}/ptx" }
+      - name: NVIDIA's toolkit (Linux arm64 wheels from PyPI, as build.sh)
+        run: |
+          python -m pip download -q --no-deps --only-binary=:all: -r toolkit.txt -d "$RUNNER_TEMP/dl"
+          for f in "$RUNNER_TEMP"/dl/*.whl; do unzip -qo "$f" 'nvidia/*' -d "$RUNNER_TEMP/tk"; done
+      - name: Machine code
+        env: { CUDA_PATH: "${{ runner.temp }}/tk/nvidia/cu13" }
+        run: bash sdk/tools/ptx2cubin-store.sh "$RUNNER_TEMP/ptx" "$RUNNER_TEMP/cubin"
+      - uses: actions/upload-artifact@v5
+        with: { name: "cubin-${{ inputs.tag }}", path: "${{ runner.temp }}/cubin", retention-days: 7 }
+
+  mac:
+    needs: linux-cubin
+    runs-on: macos-26
+    timeout-minutes: 360
+    steps:
+      - *checkout
+      - *sdk
+      - *python
+      - *freedisk
+      - *tools
+      - uses: actions/download-artifact@v5
+        with: { name: "cubin-${{ inputs.tag }}", path: "${{ runner.temp }}/cubin" }
+      - name: Build (machine code from the store)
+        env:
+          JACKET_SDK: ${{ github.workspace }}/sdk
+          PYTHON: python
+          TAG: ${{ inputs.tag }}
+          MAX_JOBS: 3
+          WORK: ${{ runner.temp }}/work
+          JACKET_CUBIN_STORE: ${{ runner.temp }}/cubin
+          JACKET_CUBIN_REQUIRE: 1
+        run: |
+          start=$(date +%s)
+          ./build.sh "$TAG"
+          echo "build took $(( ($(date +%s) - start) / 60 )) minutes"
+      - uses: actions/upload-artifact@v5
+        with: { name: "llama.cpp-${{ inputs.tag }}", path: "${{ runner.temp }}/work/dist/*.tar.gz" }
+
+  release:
+    needs: mac
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v5
+        with: { name: "llama.cpp-${{ inputs.tag }}", path: dist }
+      - name: Release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          tag="${{ inputs.tag }}"
+          case "$tag" in
+            unsloth-*) what="Unsloth's llama.cpp ${tag#unsloth-} (the source archive of github.com/unslothai/llama.cpp's release ${tag#unsloth-}, unchanged; for Unsloth Studio)" ;;
+            *) what="llama.cpp $tag (unchanged source)" ;;
+          esac
+          gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create "$tag" -R "$GITHUB_REPOSITORY" --title "llama.cpp $tag" \
+              --notes "$what, built for Apple silicon Macs with Metal and CUDA together (GPU generations: $ARCHS). The CUDA side runs with Jacket."
+          gh release upload "$tag" dist/*.tar.gz -R "$GITHUB_REPOSITORY" --clobber

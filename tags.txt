@@ -1,7 +1,10 @@
-# llama.cpp tags to build; a push builds the last one
+# llama.cpp tags to build; a push builds the last line (one tag, or several with spaces)
 # b12858: the tag Unsloth Studio builds (2026-12-20)
 b12858
 # b13171: the tag Unsloth Studio 0.1.939-beta builds (2026-12-20)
 b13171
 # unsloth-b13171-mix-036ab38: Unsloth Studio 0.1.939-beta's own llama.cpp (2026-12-20)
 unsloth-b13171-mix-036ab38
+# both again with jacket-sdk 0725299 (the builds before it miss kernels); b13598: llama.cpp's newest, for Bionic
+# 2.89.0, which needs b13489 or newer (2026-12-22)
+b13598 unsloth-b13171-mix-036ab38
