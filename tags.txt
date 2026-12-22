@@ -10,3 +10,5 @@ unsloth-b13171-mix-036ab38
 b13598 unsloth-b13171-mix-036ab38
 # Unsloth's alone: its job in the run above was refused by GitHub's API (b13598 goes on there)
 unsloth-b13171-mix-036ab38
+# both with jacket-sdk f77818c: 0725299 stopped at getrows.cu (kernel names, run 50996383318)
+b13598 unsloth-b13171-mix-036ab38
