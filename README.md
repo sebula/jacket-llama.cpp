@@ -16,6 +16,15 @@ Downloads: the [Releases](https://github.com/sebula/jacket-llama.cpp/releases), 
 `.github/workflows/build.yml` (`build.sh`). llama.cpp's newest build is built daily; the builds that apps name, such
 as Bionic's (LM Studio), are added to `tags.txt` by hand, and their releases stay up when newer ones come.
 
+For scripts, GitHub's [latest release](https://github.com/sebula/jacket-llama.cpp/releases/latest) is always llama.cpp's
+newest build here:
+
+```sh
+repo=https://github.com/sebula/jacket-llama.cpp/releases
+tag=$(basename "$(curl -fsSLI -o /dev/null -w '%{url_effective}' $repo/latest)")
+curl -fL "$repo/download/$tag/llama.cpp-$tag-macos-arm64.tar.gz" | tar xz   # bin/llama-server and the others
+```
+
 Apps that run their own fork of llama.cpp get a build of that fork's source too, unchanged, released as
 `<fork>-<its tag>`: `unsloth-…` for [Unsloth](https://github.com/unslothai/llama.cpp)'s (MIT), from the source
 archive each of its releases publishes, checked against that release's sha256; its latest is built daily.

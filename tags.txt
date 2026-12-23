@@ -15,3 +15,5 @@ b13598 unsloth-b13171-mix-036ab38
 # b13489: the llama.cpp of Bionic 2.89.0's own engine, with jacket-sdk f77818c (2026-12-22). Bionic's versions are
 # published nowhere we know of, so they are added here by hand; releases that apps name (this one, b13598) stay up
 b13489
+# b13642: llama.cpp's newest, the first that is marked as the latest release (2026-12-23)
+b13642

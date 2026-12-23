@@ -121,6 +121,10 @@ jobs:
             *) what="llama.cpp $tag (unchanged source)" ;;
           esac
           gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
-            gh release create "$tag" -R "$GITHUB_REPOSITORY" --title "llama.cpp $tag" \
+            gh release create "$tag" -R "$GITHUB_REPOSITORY" --title "llama.cpp $tag" --latest=false \
               --notes "$what, built for Apple silicon Macs with Metal and CUDA together (GPU generations: $ARCHS). The CUDA side runs with Jacket."
           gh release upload "$tag" dist/*.tar.gz -R "$GITHUB_REPOSITORY" --clobber
+          # GitHub's "latest" (releases/latest, for scripts) is llama.cpp's newest build here, not the last one published:
+          # an older one for an app, or a fork's, comes later at times. Marked once its archive is up.
+          newest=$(gh release list -R "$GITHUB_REPOSITORY" --limit 1000 --json tagName -q '.[].tagName' | grep -E '^b[0-9]+$' | sort -V | tail -1)
+          if [ "$tag" = "$newest" ]; then gh release edit "$tag" -R "$GITHUB_REPOSITORY" --latest; fi
