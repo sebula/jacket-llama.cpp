@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build llama.cpp for Apple silicon Macs with both GPUs: Metal (the Mac's own) and CUDA (an NVIDIA card through
 # Jacket), in one set of programs, with the Jacket SDK's nvcc (github.com/sebula/jacket-sdk). llama.cpp's own
-# source at the tag and its own CMake; nothing of it is changed.
+# source at the tag and its own CMake, with one change: card_first/ (a model goes to the NVIDIA card first).
 #
 #   JACKET_SDK=~/src/sdk ./build.sh b12858                          llama.cpp's own (github.com/ggml-org/llama.cpp)
 #   JACKET_SDK=~/src/sdk ./build.sh unsloth-b13171-mix-036ab38     Unsloth's: the source archive its release of that
@@ -61,6 +61,9 @@ case "$TAG" in
     [ -d "$SRC" ] || git clone -q --depth 1 --branch "$TAG" https://github.com/ggml-org/llama.cpp "$SRC"
     NUM=${TAG#b}; COMMIT=$(git -C "$SRC" rev-parse --short=9 HEAD) ;;
 esac
+
+# the one change (its two places in common/ must be there, or the build stops)
+"$PY" "$HERE/card_first/apply.py" "$SRC"
 
 # 3. its own CMake (its build number and commit given: a shallow or archived source has no git history to count): Metal and CUDA together, each backend loadable (GGML_BACKEND_DL), no probing of this machine
 B=$W/build-$TAG
