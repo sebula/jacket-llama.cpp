@@ -13,8 +13,8 @@ llama-server -m model.gguf -ngl 99 -dev CUDA0,MTL0 -ts 44,4   # split by layers 
 
 Downloads: the [Releases](https://github.com/sebula/jacket-llama.cpp/releases), one per llama.cpp tag
 (`llama.cpp-<tag>-macos-arm64.tar.gz`: the `bin` folder of the build). Built on GitHub's runners by
-`.github/workflows/build.yml` (`build.sh`). llama.cpp's newest build is built daily; the builds that apps name, such
-as Bionic's (LM Studio), are added to `tags.txt` by hand, and their releases stay up when newer ones come.
+`.github/workflows/build.yml` (`build.sh`). llama.cpp's newest build is built daily; a build that an app
+names, such as Bionic's (LM Studio), can be added to `tags.txt` by hand. Older releases may be removed.
 
 For scripts, GitHub's [latest release](https://github.com/sebula/jacket-llama.cpp/releases/latest) is always llama.cpp's
 newest build here:
