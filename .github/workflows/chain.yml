@@ -23,8 +23,7 @@ jobs:
         uses: actions/checkout@v5
       - &sdk
         uses: actions/checkout@v5
-        # the SDK is private: a read-only deploy key of sebula/jacket-sdk, in this repository's secrets
-        with: { repository: sebula/jacket-sdk, ref: "${{ inputs.sdk }}", path: sdk, ssh-key: "${{ secrets.SDK_DEPLOY_KEY }}" }
+        with: { repository: sebula/jacket-sdk, ref: "${{ inputs.sdk }}", path: sdk }
       - &python
         uses: actions/setup-python@v6
         with: { python-version: "${{ env.PY }}" }

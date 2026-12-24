@@ -17,3 +17,5 @@ b13598 unsloth-b13171-mix-036ab38
 b13489
 # b13642: llama.cpp's newest, the first that is marked as the latest release (2026-12-23)
 b13642
+# b13683 and Unsloth's latest: their run of 2026-12-24 lost the SDK's repository halfway; built from the start with the public SDK
+b13683 unsloth-b13656-mix-852f67f

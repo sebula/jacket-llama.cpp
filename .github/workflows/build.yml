@@ -14,8 +14,7 @@
 # Started by hand with a tag (or several, with spaces), by a push that changes the build (then the tags in tags.txt's
 # last line), or once a day: llama.cpp's newest build tag and Unsloth's latest release, each when there is no release
 # of it here yet and no run is building it. A tag built again replaces the archive in its release.
-# The private SDK comes in with a read-only deploy key (secret SDK_DEPLOY_KEY; its public half is a deploy key of
-# sebula/jacket-sdk).
+# The SDK: github.com/sebula/jacket-sdk, public.
 name: build
 
 on:
@@ -37,7 +36,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: actions/checkout@v5
-        with: { repository: sebula/jacket-sdk, ref: main, path: sdk, ssh-key: "${{ secrets.SDK_DEPLOY_KEY }}" }
+        with: { repository: sebula/jacket-sdk, ref: main, path: sdk }
       - id: s
         run: echo "sdk=$(git -C sdk rev-parse HEAD)" | tee -a "$GITHUB_OUTPUT"
       - id: t
